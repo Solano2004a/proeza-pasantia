@@ -91,7 +91,7 @@ export default function Profiles({ profiles, onView, onHistory, onDelete }) {
                           onView(p.id);
                         }}
                       >
-                        Ver perfil
+                        Ver perfi
                       </button>
                       <button
                         onClick={() => {
