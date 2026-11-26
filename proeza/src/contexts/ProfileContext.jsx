@@ -7,8 +7,8 @@ import React, {
 } from "react";
 
 const BASE_URL = "http://localhost:5000";
-const AdminContext = createContext();
-function AdminProvider({ children }) {
+const ProfileContext = createContext();
+function ProfileProvider({ children }) {
   const [profiles, setProfiles] = useState([]);
   //this one is for getting a request to show in request details
   const [currentRequest, setCurrentRequest] = useState({});
@@ -102,7 +102,7 @@ function AdminProvider({ children }) {
   }, []);
 
   return (
-    <AdminContext.Provider
+    <ProfileContext.Provider
       value={{
         profiles,
         deleteProfile,
@@ -112,12 +112,12 @@ function AdminProvider({ children }) {
       }}
     >
       {children}
-    </AdminContext.Provider>
+    </ProfileContext.Provider>
   );
 }
 
 function useProfiles() {
-  const context = useContext(AdminContext);
+  const context = useContext(ProfileContext);
   if (!context)
     throw new Error(
       "requests context was attempt to be used ouside RequestProvider",
@@ -125,4 +125,4 @@ function useProfiles() {
   return context;
 }
 
-export { AdminProvider, useProfiles };
+export { ProfileProvider, useProfiles };

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 
 const FEATURES = [
   [
@@ -15,65 +15,7 @@ const FEATURES = [
   ["bell", "Alertas oportunas", "Recibe avisos antes de cada vencimiento."],
 ];
 
-import { Link } from "react-router-dom";
-// import AuthLayout from "./AuthLayout";
-
-// export default function ForgotPassword() {
-//   const [email, setEmail] = useState("");
-
-//   return (
-//     <AuthLayout>
-//       <form
-//         onSubmit={(e) => e.preventDefault() /* aquí va la llamada al backend */}
-//       >
-//         <Link to="/" className="back">
-//           <i className="bi bi-chevron-left" /> Volver a iniciar sesión
-//         </Link>
-//         <span className="login-ico warm">
-//           <i className="bi bi-envelope" />
-//         </span>
-//         <small className="portal">RECUPERAR ACCESO</small>
-//         <h2>¿Olvidaste tu contraseña?</h2>
-//         <p className="muted">
-//           Ingresa tu correo corporativo y te enviaremos las instrucciones para
-//           crear una nueva contraseña.
-//         </p>
-//         <label className="lbl mt-4">
-//           Correo corporativo <b className="text-danger">*</b>
-//         </label>
-//         <div className="inp-ico plain">
-//           <i className="bi bi-envelope" />
-//           <input
-//             className="form-control"
-//             type="email"
-//             required
-//             placeholder="nombre@proeza.com"
-//             value={email}
-//             onChange={(e) => setEmail(e.target.value)}
-//           />
-//         </div>
-//         <div className="info-box">
-//           <span>
-//             <i className="bi bi-check-lg" />
-//           </span>
-//           <div>
-//             <b>Enlace de uso único</b>
-//             <small>
-//               Por seguridad, el enlace tendrá una vigencia de 30 minutos.
-//             </small>
-//           </div>
-//         </div>
-//         <button className="btn-p w-100 py-3">
-//           Enviar <i className="bi bi-chevron-right ms-3" />
-//         </button>
-//         <small className="safe">
-//           <i className="bi bi-check-lg" /> Nunca te solicitaremos tu contraseña
-//           por correo electrónico.
-//         </small>
-//       </form>
-//     </AuthLayout>
-//   );
-// }
+import AuthLayout from "./AuthLayout";
 
 export default function Login() {
   const nav = useNavigate();
@@ -82,38 +24,9 @@ export default function Login() {
   const [show, setShow] = useState(false);
 
   return (
-    <div className="login">
-      <section className="login-left">
-        <div className="brand">
-          <span className="logo">P</span>
-          <div>
-            <b>PROEZA</b>
-            <small>Gestión de personas</small>
-          </div>
-        </div>
-        <div className="login-copy">
-          <div className="kicker">
-            <i /> TALENTO HUMANO
-          </div>
-          <h1>La gestión de tu equipo, en un solo lugar.</h1>
-          <p>
-            Anticipa fechas importantes, organiza la información de tus
-            colaboradores y mantén cada proceso bajo control.
-          </p>
-          {FEATURES.map(([i, t, d]) => (
-            <div className="feat" key={t}>
-              <span>
-                <i className={`bi bi-${i}`} />
-              </span>
-              <div>
-                <b>{t}</b>
-                <small>{d}</small>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-      <section className="login-right">
+    <AuthLayout>
+      <div className="login">
+        {/* <section className="login-right"> */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -162,15 +75,16 @@ export default function Login() {
             </button>
           </div>
           <div className="text-end mt-3 mb-3">
-            <a href="#!" className="forgot">
+            <Link to="/forgot-password" className="forgot">
               ¿Olvidaste tu contraseña?
-            </a>
+            </Link>
           </div>
           <button className="btn-p w-100 py-3">
             Ingresar <i className="bi bi-chevron-right ms-3" />
           </button>
         </form>
-      </section>
-    </div>
+        {/* </section> */}
+      </div>
+    </AuthLayout>
   );
 }
