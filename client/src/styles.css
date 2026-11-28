@@ -103,7 +103,7 @@ button {
 /* Login */
 .login {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
 }
 .login-left {
   flex: 1;
@@ -225,9 +225,10 @@ button {
   justify-content: center;
   padding: 40px;
 }
+
 .login-right form {
   width: 100%;
-  max-width: 460px;
+  /* max-width: 460px; */
 }
 .login-ico {
   width: 55px;

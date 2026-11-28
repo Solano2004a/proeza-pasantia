@@ -7,6 +7,7 @@ export default function ForgotPassword() {
 
   return (
     <AuthLayout>
+      {/* <div className="login"> */}
       <form
         onSubmit={(e) => e.preventDefault() /* aquí va la llamada al backend */}
       >
@@ -55,6 +56,7 @@ export default function ForgotPassword() {
           por correo electrónico.
         </small>
       </form>
+      {/* </div> */}
     </AuthLayout>
   );
 }
