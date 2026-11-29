@@ -155,6 +155,7 @@ async function createProfile(req, res) {
   }
 
   const id = await withTransaction(async (conn) => {
+    //Perfiles has autoincrement PK and default values
     const [result] = await conn.execute("INSERT INTO Perfiles () VALUES ()");
     const profileId = result.insertId;
 
@@ -171,15 +172,13 @@ async function createProfile(req, res) {
 }
 
 /* ------------------------------------------------------------------ */
-/* GET /api/profiles?page=1&limit=100                                  */
+/* GET /api/profiles?page=1 with limit of 20 per page                  */
 /* ------------------------------------------------------------------ */
 async function getAllProfiles(req, res) {
-  const limit = Math.min(
-    Math.max(parseInt(req.query.limit, 10) || 100, 1),
-    500,
-  );
+  const limit = 20;
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
   const offset = (page - 1) * limit;
+  // const offset = 2;
 
   const [[{ total }]] = await pool.query(
     "SELECT COUNT(*) AS total FROM Perfiles",
@@ -208,11 +207,13 @@ async function getProfileById(req, res) {
 /* ------------------------------------------------------------------ */
 async function deleteProfile(req, res) {
   const id = parseId(req.params.id);
+  //ON DELETE CASCADE is setted up
   // ON DELETE CASCADE removes every related row (including its history)
   const [result] = await pool.execute(
     "DELETE FROM Perfiles WHERE id_perfil = ?",
     [id],
   );
+  // console.log(result);
   if (result.affectedRows === 0)
     throw new HttpError(404, `Profile ${id} not found`);
   res.json({ message: `Profile ${id} deleted` });
@@ -337,7 +338,7 @@ async function updateProfileField(req, res) {
 }
 
 /* ------------------------------------------------------------------ */
-/* GET /api/profiles/:id/history   (bonus)                             */
+/* GET /api/profiles/:id/history                                      */
 /* ------------------------------------------------------------------ */
 async function getProfileHistory(req, res) {
   const id = parseId(req.params.id);
