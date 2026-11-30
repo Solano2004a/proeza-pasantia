@@ -18,7 +18,18 @@ const SECTIONS = {
     owner: "id",
     multiple: false,
     autoCreate: false,
-    required: ["nombre_completo", "numero_ci"],
+    required: [
+      "nombre_completo",
+      "fecha_nacimiento",
+      "sexo",
+      "celular_personal",
+      "correo_personal",
+      "direccion_domicilio",
+      "numero_ci",
+      "fecha_vencimiento_ci",
+      "nombre_contacto_emergencia",
+      "celular_contacto_emergencia",
+    ],
     fields: [
       "nombre_completo",
       "fecha_nacimiento",
@@ -76,7 +87,7 @@ const SECTIONS = {
     owner: "id_perfil",
     multiple: false,
     autoCreate: true,
-    required: [],
+    required: ["numero_cua_nua", "numero_seguro_salud", "condicion_rc_iva"],
     fields: ["numero_cua_nua", "numero_seguro_salud", "condicion_rc_iva"],
   },
 
@@ -86,7 +97,7 @@ const SECTIONS = {
     pk: "id_licencia",
     multiple: true,
     autoCreate: false,
-    required: ["tipo_licencia", "numero_licencia"],
+    required: ["tipo_licencia", "numero_licencia", "fecha_vencimiento"],
     fields: ["tipo_licencia", "numero_licencia", "fecha_vencimiento"],
   },
 
@@ -96,7 +107,7 @@ const SECTIONS = {
     pk: "id_compromiso",
     multiple: true,
     autoCreate: false,
-    required: [],
+    required: ["Descripcion", "Fecha_Vencimiento_Compromiso"],
     fields: ["Descripcion", "Fecha_Vencimiento_Compromiso"],
   },
 };

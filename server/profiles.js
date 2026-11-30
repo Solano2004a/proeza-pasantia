@@ -83,7 +83,7 @@ async function loadProfiles(ids) {
       ),
     ),
   );
-  console.log(fetched);
+  // console.log(fetched);
 
   // Group rows of each section by profile id
   const grouped = {};
@@ -219,14 +219,16 @@ async function deleteProfile(req, res) {
   res.json({ message: `Profile ${id} deleted` });
 }
 
-/* ------------------------------------------------------------------ */
-/* PATCH /api/profiles/:id   body: { section, field, value, record_id? } */
-/* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------------------------------------------ */
+/* PATCH /api/profiles/:id   body: { section, field, value, record_id? (the id from the multiple table) } */
+/* ----------------------------------------------------------------------------------------------------- */
+
+//It only updates one value at the time
+/* ---------------------------------------------------------------------------------------------------*/
 async function updateProfileField(req, res) {
   const id = parseId(req.params.id);
-  const body = req.body || {};
-  const { section, field, value, record_id: rawRecordId } = body;
-
+  const { section, field, value, record_id: rawRecordId } = req.body ?? {};
+  // Object.prototype.specie;
   const cfg = Object.prototype.hasOwnProperty.call(SECTIONS, section)
     ? SECTIONS[section]
     : null;
@@ -242,10 +244,10 @@ async function updateProfileField(req, res) {
       `Invalid "field" for ${section}. Allowed: ${cfg.fields.join(", ")}`,
     );
   }
-  if (!("value" in body))
+  if (!("value" in req.body))
     throw new HttpError(400, '"value" is required (use null to clear a field)');
   if (!isScalar(value))
-    throw new HttpError(400, '"value" must be a string, number or null');
+    throw new HttpError(400, '"value" must be a string or null');
   if (cfg.required.includes(field) && (value === null || value === "")) {
     throw new HttpError(400, `${field} cannot be empty`);
   }
@@ -280,14 +282,14 @@ async function updateProfileField(req, res) {
       `SELECT ${q(field)} AS current_value FROM ${q(cfg.table)} WHERE ${where} FOR UPDATE`,
       whereParams,
     );
-    const exists = rows.length > 0;
+    const exists = rows.length == 1;
 
     if (!exists && !cfg.autoCreate) {
       throw new HttpError(
         404,
         cfg.multiple
-          ? `${section} record ${recordId} not found for profile ${id}`
-          : `Profile ${id} has no ${section} record`,
+          ? `${section} with record ${recordId} not found for profile ${id}, or there is a duplicated row`
+          : `Profile ${id} has no ${section} record or there are duplicated`,
       );
     }
 
@@ -302,14 +304,20 @@ async function updateProfileField(req, res) {
         `UPDATE ${q(cfg.table)} SET ${q(field)} = ? WHERE ${where}`,
         [value, ...whereParams],
       );
-    } else {
-      // First data for this section (e.g. Datos_Laborales not created yet)
+    } else if (rows.length == 0) {
+      // First data for this section (only for the multiple tables: compromisos & licencias)
       await conn.execute(
         `INSERT INTO ${q(cfg.table)} (${q(cfg.owner)}, ${q(field)}) VALUES (?, ?)`,
         [id, value],
       );
+    } else {
+      throw new HttpError(
+        500,
+        "Cannot update field, it is possible that ids were duplicated in the database",
+      );
     }
 
+    //after updating current profile -> add historial de cambios
     const campo = cfg.multiple
       ? `${cfg.table}[${recordId}].${field}`
       : `${cfg.table}.${field}`;
