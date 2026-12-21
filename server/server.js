@@ -1,135 +1,49 @@
+require("dotenv").config();
 const express = require("express");
-const { pool } = require("./db");
-const profiles = require("./profiles");
-const { asyncHandler, notFoundHandler, errorHandler } = require("./handlers");
+const cors = require("cors");
+const routes = require("./routes");
+const { HttpError } = require("./errors");
 
 const app = express();
+app.use(cors());
 app.use(express.json());
 
-app.post("/api/profiles", asyncHandler(profiles.createProfile));
-app.get("/api/profiles", asyncHandler(profiles.getAllProfiles));
-app.get("/api/profiles/:id", asyncHandler(profiles.getProfileById));
-app.patch("/api/profiles/:id", asyncHandler(profiles.updateProfileField));
-app.delete("/api/profiles/:id", asyncHandler(profiles.deleteProfile));
-app.get("/api/profiles/:id/history", asyncHandler(profiles.getProfileHistory));
+app.use("/api/profiles", routes);
 
-app.use(notFoundHandler);
-app.use(errorHandler);
+app.use((req, res) => res.status(404).json({ error: "Route not found" }));
 
-const PORT = 5000;
-
-(async () => {
-  try {
-    await pool.query("SELECT 1"); // fail fast if MySQL is unreachable
-    app.listen(PORT, () =>
-      console.log(`server running on http://localhost:${PORT}`),
-    );
-  } catch (err) {
-    console.error("Could not connect to MySQL:", err.message);
-    process.exit(1);
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err instanceof HttpError) {
+    return res
+      .status(err.status)
+      .json({
+        error: err.message,
+        ...(err.details && { details: err.details }),
+      });
   }
-})();
+  if (err.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "Invalid JSON body" });
+  }
+  // MySQL errors
+  switch (err.code) {
+    case "ER_DUP_ENTRY":
+      return res
+        .status(409)
+        .json({ error: "Duplicate value", detail: err.sqlMessage });
+    case "ER_NO_REFERENCED_ROW_2":
+    case "ER_BAD_NULL_ERROR":
+    case "ER_TRUNCATED_WRONG_VALUE":
+    case "ER_DATA_TOO_LONG":
+    case "ER_WARN_DATA_OUT_OF_RANGE":
+      return res
+        .status(400)
+        .json({ error: "Invalid data", detail: err.sqlMessage });
+    default:
+      console.error(err);
+      return res.status(500).json({ error: "Internal server error" });
+  }
+});
 
-// const express = require("express");
-// const mysql = require("mysql2");
-// const cors = require("cors");
-// const path = require("path");
-// const app = express();
-
-// //middlewares
-// app.use(express.static(path.join(__dirname, "public")));
-// app.use(cors());
-// app.use(express.json());
-
-// const port = 5000;
-
-// const db = mysql.createConnection({
-//   host: "localhost",
-//   user: "root",
-//   password: "Proeza@77917169",
-//   database: "proeza",
-//   port: 3306,
-// });
-
-// app.get("/", (req, res, next) => {
-//   res.status(200).json({ message: "Nothing to see here" });
-// });
-
-// app.get("/profiles", (req, res) => {
-//   const sql = "SELECT * FROM info_personal INNER JOIN Datos_Laborales";
-//   // res.status;
-//   db.query(sql, (err, result) => {
-//     if (err)
-//       return res.json({
-//         message: "something went wrong when trying to get all admins profile",
-//         error: err,
-//       });
-//     return res.json(result);
-//   });
-// });
-
-// app.post("/profiles", (req, res) => {
-//   const sql =
-//     "INSERT INTO administrator (`name`, `username`, `email`, `password`) VALUES (?,?,?,?)";
-//   const VALUES = [
-//     req.body.name,
-//     req.body.username,
-//     req.body.email,
-//     req.body.password,
-//   ];
-//   db.query(sql, VALUES, (err, result) => {
-//     if (err)
-//       return res.json({
-//         message: "something went wrong when trying to post the data",
-//         error: err,
-//       });
-//     return res.json({ success: "profile added successfuly!" });
-//   });
-// });
-
-// app.patch("/profiles/:id", (req, res) => {
-//   const id = req.params.id;
-//   const sql =
-//     "UPDATE administrator SET `name`=?, `username`=?, `email`=?, `password`=? WHERE id=?";
-//   const values = [
-//     req.body.name,
-//     req.body.username,
-//     req.body.email,
-//     req.body.password,
-//     id,
-//   ];
-//   db.query(sql, values, (err, result) => {
-//     if (err)
-//       return res.json({ message: "Something unexpected has occured" + err });
-//     return res.json({ success: "Student updated successfully" });
-//   });
-// });
-// app.get("/profiles/:id", (req, res) => {
-//   const id = req.params.id;
-//   const sql =
-//     "SELECT `name`, `username`, `email`, `password` FROM administrator WHERE `id` = ?";
-//   db.query(sql, [id], (err, result) => {
-//     if (err)
-//       return res.json({
-//         message: "something went wrong when trying to get admin profile",
-//         error: err,
-//       });
-//     return res.json(result);
-//   });
-// });
-
-// app.delete("/profiles/:id", (req, res) => {
-//   const id = req.params.id;
-//   const sql = "DELETE FROM administrator WHERE `id` = ?";
-//   db.query(sql, [id], (err, result) => {
-//     if (err)
-//       return res.json({
-//         message: "something went wrong when trying to delete admin profile",
-//         error: err,
-//       });
-//     return res.json({ success: "admin-profile deleted successfuly" });
-//   });
-// });
-// app.listen(port, () => {
-//   console.log(`listening on port ${port}`);
-// });
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => console.log(`API running on http://localhost:${PORT}`));

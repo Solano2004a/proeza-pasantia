@@ -1,9 +1,9 @@
-const { pool, withTransaction } = require("./db");
-const { HttpError } = require("./errors");
-const S = require("./schema");
-const { isPlainObject, validateSection } = require("./validate");
+const { pool, withTransaction } = require("../db");
+const { HttpError } = require("../errors");
+const S = require("../schema");
+const { isPlainObject, validateSection } = require("../validate");
 
-const { T } = S;
+const { Tables } = S;
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -53,22 +53,17 @@ async function insertRow(conn, section, values, extra = {}) {
 }
 
 /** Ids of the 1-1-1 chain personales -> laborales -> seguridad social for a profile. */
-async function getContext(conn, profileId) {
+async function requireContext(conn, profileId) {
   const [rows] = await conn.query(
     `SELECT p.id AS personal_id, l.id AS laboral_id, s.id AS seguridad_id
-       FROM ${T.personales} p
-       LEFT JOIN ${T.laborales} l ON l.id_Datos_Personales = p.id
-       LEFT JOIN ${T.seguridad} s ON s.id_Datos_laborales = l.id
+       FROM ${Tables.personales} p
+       LEFT JOIN ${Tables.laborales} l ON l.id_Datos_Personales = p.id
+       LEFT JOIN ${Tables.seguridad} s ON s.id_Datos_laborales = l.id
       WHERE p.id = ?`,
     [profileId],
   );
-  return rows[0] || null;
-}
-
-async function requireContext(conn, profileId) {
-  const ctx = await getContext(conn, profileId);
-  if (!ctx) throw new HttpError(404, `Profile ${profileId} not found`);
-  return ctx;
+  if (!rows[0]) throw new HttpError(404, `Profile ${profileId} not found`);
+  return rows[0];
 }
 
 /* ------------------------------------------------------------------ */
@@ -76,31 +71,32 @@ async function requireContext(conn, profileId) {
 /* ------------------------------------------------------------------ */
 
 async function getProfile(db, id) {
-  const [[p]] = await db.query(`SELECT * FROM ${T.personales} WHERE id = ?`, [
-    id,
-  ]);
+  const [[p]] = await db.query(
+    `SELECT * FROM ${Tables.personales} WHERE id = ?`,
+    [id],
+  );
   if (!p) return null;
 
   const [[l]] = await db.query(
-    `SELECT * FROM ${T.laborales} WHERE id_Datos_Personales = ?`,
+    `SELECT * FROM ${Tables.laborales} WHERE id_Datos_Personales = ?`,
     [id],
   );
   let s = null;
   let compromisos = [];
   if (l) {
     [[s]] = await db.query(
-      `SELECT * FROM ${T.seguridad} WHERE id_Datos_laborales = ?`,
+      `SELECT * FROM ${Tables.seguridad} WHERE id_Datos_laborales = ?`,
       [l.id],
     );
     if (s) {
       [compromisos] = await db.query(
-        `SELECT * FROM ${T.compromisos} WHERE id_Datos_seguridad_social = ? ORDER BY id`,
+        `SELECT * FROM ${Tables.compromisos} WHERE id_Datos_seguridad_social = ? ORDER BY id`,
         [s.id],
       );
     }
   }
   const [licencias] = await db.query(
-    `SELECT * FROM ${T.licencias} WHERE id_Datos_Personales = ? ORDER BY id`,
+    `SELECT * FROM ${Tables.licencias} WHERE id_Datos_Personales = ? ORDER BY id`,
     [id],
   );
 
@@ -115,15 +111,15 @@ async function getProfile(db, id) {
 
 async function getAllProfiles(db) {
   const [personales] = await db.query(
-    `SELECT * FROM ${T.personales} ORDER BY id`,
+    `SELECT * FROM ${Tables.personales} ORDER BY id`,
   );
-  const [laborales] = await db.query(`SELECT * FROM ${T.laborales}`);
-  const [seguridad] = await db.query(`SELECT * FROM ${T.seguridad}`);
+  const [laborales] = await db.query(`SELECT * FROM ${Tables.laborales}`);
+  const [seguridad] = await db.query(`SELECT * FROM ${Tables.seguridad}`);
   const [licencias] = await db.query(
-    `SELECT * FROM ${T.licencias} ORDER BY id`,
+    `SELECT * FROM ${Tables.licencias} ORDER BY id`,
   );
   const [compromisos] = await db.query(
-    `SELECT * FROM ${T.compromisos} ORDER BY id`,
+    `SELECT * FROM ${Tables.compromisos} ORDER BY id`,
   );
 
   const group = (rows, fk) => {
@@ -172,35 +168,35 @@ async function getHistory(profileId) {
   };
 
   const [licencias] = await pool.query(
-    `SELECT Tipo_licencia AS tipo_licencia, Numero_licencia AS numero_licencia,
-            Fecha_venc_Licencia AS fecha_venc_licencia, accion, fecha_modificacion
-       FROM ${T.histLicencias} WHERE id_Datos_Personales = ? ORDER BY fecha_modificacion, id`,
+    `SELECT tipo_licencia, numero_licencia,
+            fecha_venc_licencia, accion, fecha_modificacion
+       FROM ${Tables.histLicencias} WHERE id_datos_personales = ? ORDER BY fecha_modificacion, id`,
     [profileId],
   );
 
   let compromisos = [];
   if (ctx.seguridad_id) {
     [compromisos] = await pool.query(
-      `SELECT Descripcion AS descripcion, Fecha_Vencimiento AS fecha_vencimiento,
+      `SELECT descripcion, fecha_vencimiento,
               accion, fecha_modificacion
-         FROM ${T.histCompromisos} WHERE id_Datos_seguridad_social = ? ORDER BY fecha_modificacion, id`,
+         FROM ${Tables.histCompromisos} WHERE id_datos_seguridad_social = ? ORDER BY fecha_modificacion, id`,
       [ctx.seguridad_id],
     );
   }
 
   return {
     historial_datos_personales: await changeLog(
-      T.histPersonales,
+      Tables.histPersonales,
       "id_datos_personales",
       ctx.personal_id,
     ),
     historial_datos_laborales: await changeLog(
-      T.histLaborales,
+      Tables.histLaborales,
       "id_datos_laborales",
       ctx.laboral_id,
     ),
     historial_datos_seguridad_social: await changeLog(
-      T.histSeguridad,
+      Tables.histSeguridad,
       "id_datos_seguridad_social",
       ctx.seguridad_id,
     ),
@@ -359,7 +355,7 @@ async function patchProfile(profileId, body) {
       await updateSection(
         conn,
         S.personales,
-        T.histPersonales,
+        Tables.histPersonales,
         "id_datos_personales",
         ctx.personal_id,
         p.values,
@@ -368,7 +364,7 @@ async function patchProfile(profileId, body) {
       await updateSection(
         conn,
         S.laborales,
-        T.histLaborales,
+        Tables.histLaborales,
         "id_datos_laborales",
         ctx.laboral_id,
         l.values,
@@ -377,7 +373,7 @@ async function patchProfile(profileId, body) {
       await updateSection(
         conn,
         S.seguridad,
-        T.histSeguridad,
+        Tables.histSeguridad,
         "id_datos_seguridad_social",
         ctx.seguridad_id,
         s.values,
@@ -403,7 +399,7 @@ async function addCompromiso(profileId, body) {
       id_Datos_seguridad_social: ctx.seguridad_id,
     });
     await conn.query(
-      `INSERT INTO ${T.histCompromisos}
+      `INSERT INTO ${Tables.histCompromisos}
          (Descripcion, Fecha_Vencimiento, accion, id_compromiso, id_Datos_seguridad_social)
        VALUES (?, ?, 'agregar', ?, ?)`,
       [v.descripcion, v.fecha_vencimiento, id, ctx.seguridad_id],
@@ -416,7 +412,7 @@ async function deleteCompromiso(profileId, compromisoId) {
   return withTransaction(async (conn) => {
     const ctx = await requireContext(conn, profileId);
     const [[row]] = await conn.query(
-      `SELECT * FROM ${T.compromisos} WHERE id = ? AND id_Datos_seguridad_social <=> ? FOR UPDATE`,
+      `SELECT * FROM ${Tables.compromisos} WHERE id = ? AND id_Datos_seguridad_social <=> ? FOR UPDATE`,
       [compromisoId, ctx.seguridad_id],
     );
     if (!row)
@@ -427,12 +423,14 @@ async function deleteCompromiso(profileId, compromisoId) {
 
     // History first; the FK id_compromiso is set to NULL automatically when the row is deleted.
     await conn.query(
-      `INSERT INTO ${T.histCompromisos}
+      `INSERT INTO ${Tables.histCompromisos}
          (Descripcion, Fecha_Vencimiento, accion, id_compromiso, id_Datos_seguridad_social)
        VALUES (?, ?, 'eliminar', ?, ?)`,
       [row.Descripcion, row.Fecha_Vencimiento, row.id, ctx.seguridad_id],
     );
-    await conn.query(`DELETE FROM ${T.compromisos} WHERE id = ?`, [row.id]);
+    await conn.query(`DELETE FROM ${Tables.compromisos} WHERE id = ?`, [
+      row.id,
+    ]);
   });
 }
 
@@ -451,7 +449,7 @@ async function addLicencia(profileId, body) {
       id_Datos_Personales: ctx.personal_id,
     });
     await conn.query(
-      `INSERT INTO ${T.histLicencias}
+      `INSERT INTO ${Tables.histLicencias}
          (Tipo_licencia, Numero_licencia, Fecha_venc_Licencia, accion, id_licencia, id_Datos_Personales)
        VALUES (?, ?, ?, 'agregar', ?, ?)`,
       [
@@ -470,7 +468,7 @@ async function deleteLicencia(profileId, licenciaId) {
   return withTransaction(async (conn) => {
     const ctx = await requireContext(conn, profileId);
     const [[row]] = await conn.query(
-      `SELECT * FROM ${T.licencias} WHERE id = ? AND id_Datos_Personales = ? FOR UPDATE`,
+      `SELECT * FROM ${Tables.licencias} WHERE id = ? AND id_Datos_Personales = ? FOR UPDATE`,
       [licenciaId, ctx.personal_id],
     );
     if (!row)
@@ -480,7 +478,7 @@ async function deleteLicencia(profileId, licenciaId) {
       );
 
     await conn.query(
-      `INSERT INTO ${T.histLicencias}
+      `INSERT INTO ${Tables.histLicencias}
          (Tipo_licencia, Numero_licencia, Fecha_venc_Licencia, accion, id_licencia, id_Datos_Personales)
        VALUES (?, ?, ?, 'eliminar', ?, ?)`,
       [
@@ -491,7 +489,7 @@ async function deleteLicencia(profileId, licenciaId) {
         ctx.personal_id,
       ],
     );
-    await conn.query(`DELETE FROM ${T.licencias} WHERE id = ?`, [row.id]);
+    await conn.query(`DELETE FROM ${Tables.licencias} WHERE id = ?`, [row.id]);
   });
 }
 
@@ -501,9 +499,10 @@ async function deleteLicencia(profileId, licenciaId) {
 
 async function deleteProfile(profileId) {
   // ON DELETE CASCADE removes laborales, seguridad social, licencias, compromisos and all history.
-  const [res] = await pool.query(`DELETE FROM ${T.personales} WHERE id = ?`, [
-    profileId,
-  ]);
+  const [res] = await pool.query(
+    `DELETE FROM ${Tables.personales} WHERE id = ?`,
+    [profileId],
+  );
   if (res.affectedRows === 0)
     throw new HttpError(404, `Profile ${profileId} not found`);
 }
