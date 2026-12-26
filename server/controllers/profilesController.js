@@ -1,31 +1,19 @@
 const { pool, withTransaction } = require("../db");
 const { HttpError } = require("../errors");
-const S = require("../schema");
+const Schema = require("../schema");
 const { isPlainObject, validateSection } = require("../validate");
 
-const { Tables } = S;
+const { Tables } = Schema;
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
-// DB column names are mixed-case (Cargo, Fecha_Ingreso...). The API uses lowercase snake_case.
-const RENAME = { numero_seguro_de_salud: "numero_seguro__de_salud" };
-
 function lower(row) {
   const out = {};
   for (const [k, v] of Object.entries(row)) {
     const lk = k.toLowerCase();
-    out[RENAME[lk] || lk] = v;
-  }
-  return out;
-}
-
-/** Lowercase keys and hide foreign-key columns (id_datos_personales, ...). */
-function serialize(row) {
-  const out = {};
-  for (const [k, v] of Object.entries(lower(row))) {
-    if (!k.startsWith("id_")) out[k] = v;
+    out[lk] = v;
   }
   return out;
 }
@@ -78,34 +66,34 @@ async function getProfile(db, id) {
   if (!p) return null;
 
   const [[l]] = await db.query(
-    `SELECT * FROM ${Tables.laborales} WHERE id_Datos_Personales = ?`,
+    `SELECT * FROM ${Tables.laborales} WHERE id_datos_personales = ?`,
     [id],
   );
   let s = null;
   let compromisos = [];
   if (l) {
     [[s]] = await db.query(
-      `SELECT * FROM ${Tables.seguridad} WHERE id_Datos_laborales = ?`,
+      `SELECT * FROM ${Tables.seguridad} WHERE id_datos_laborales = ?`,
       [l.id],
     );
     if (s) {
       [compromisos] = await db.query(
-        `SELECT * FROM ${Tables.compromisos} WHERE id_Datos_seguridad_social = ? ORDER BY id`,
+        `SELECT * FROM ${Tables.compromisos} WHERE id_datos_seguridad_social = ? ORDER BY id`,
         [s.id],
       );
     }
   }
   const [licencias] = await db.query(
-    `SELECT * FROM ${Tables.licencias} WHERE id_Datos_Personales = ? ORDER BY id`,
+    `SELECT * FROM ${Tables.licencias} WHERE id_datos_personales = ? ORDER BY id`,
     [id],
   );
 
   return {
-    datos_personales: serialize(p),
-    datos_laborales: l ? serialize(l) : null,
-    datos_seguridad_social: s ? serialize(s) : null,
-    licencias_conducir: licencias.map(serialize),
-    compromisos: compromisos.map(serialize),
+    datos_personales: p,
+    datos_laborales: l ?? null,
+    datos_seguridad_social: s ?? null,
+    licencias_conducir: licencias,
+    compromisos: compromisos,
   };
 }
 
@@ -143,13 +131,11 @@ async function getAllProfiles(db) {
     const l = (laboralByPersonal.get(p.id) || [])[0];
     const s = l ? (seguridadByLaboral.get(l.id) || [])[0] : null;
     return {
-      datos_personales: serialize(p),
-      datos_laborales: l ? serialize(l) : null,
-      datos_seguridad_social: s ? serialize(s) : null,
-      licencias_conducir: (licenciasByPersonal.get(p.id) || []).map(serialize),
-      compromisos: s
-        ? (compromisosBySeguridad.get(s.id) || []).map(serialize)
-        : [],
+      datos_personales: p,
+      datos_laborales: l ?? null,
+      datos_seguridad_social: s ?? null,
+      licencias_conducir: licenciasByPersonal.get(p.id) || [],
+      compromisos: s ? compromisosBySeguridad.get(s.id) || [] : [],
     };
   });
 }
@@ -227,25 +213,25 @@ async function createProfile(body) {
   if (!isPlainObject(body))
     throw new HttpError(400, "Body must be a JSON object");
 
-  const p = validateSection(S.personales, body.datos_personales, {
+  const p = validateSection(Schema.personales, body.datos_personales, {
     label: "datos_personales",
   });
-  const l = validateSection(S.laborales, body.datos_laborales, {
+  const l = validateSection(Schema.laborales, body.datos_laborales, {
     label: "datos_laborales",
   });
   // The seguridad social row is always created: compromisos hang from it.
   const s =
     body.datos_seguridad_social == null
       ? { values: {}, errors: [] }
-      : validateSection(S.seguridad, body.datos_seguridad_social, {
+      : validateSection(Schema.seguridad, body.datos_seguridad_social, {
           label: "datos_seguridad_social",
         });
   const lic = validateList(
-    S.licencia,
+    Schema.licencia,
     body.licencias_conducir,
     "licencias_conducir",
   );
-  const com = validateList(S.compromiso, body.compromisos, "compromisos");
+  const com = validateList(Schema.compromiso, body.compromisos, "compromisos");
 
   const errors = [
     ...p.errors,
@@ -257,21 +243,21 @@ async function createProfile(body) {
   if (errors.length) throw new HttpError(400, "Validation failed", errors);
 
   return withTransaction(async (conn) => {
-    const personalId = await insertRow(conn, S.personales, p.values);
-    const laboralId = await insertRow(conn, S.laborales, l.values, {
+    const personalId = await insertRow(conn, Schema.personales, p.values);
+    const laboralId = await insertRow(conn, Schema.laborales, l.values, {
       id_Datos_Personales: personalId,
     });
-    const seguridadId = await insertRow(conn, S.seguridad, s.values, {
+    const seguridadId = await insertRow(conn, Schema.seguridad, s.values, {
       id_Datos_laborales: laboralId,
     });
 
     for (const item of lic.items) {
-      await insertRow(conn, S.licencia, item, {
+      await insertRow(conn, Schema.licencia, item, {
         id_Datos_Personales: personalId,
       });
     }
     for (const item of com.items) {
-      await insertRow(conn, S.compromiso, item, {
+      await insertRow(conn, Schema.compromiso, item, {
         id_Datos_seguridad_social: seguridadId,
       });
     }
@@ -343,9 +329,9 @@ async function patchProfile(profileId, body) {
       ? null
       : validateSection(section, body[key], { label: key, partial: true });
 
-  const p = parse("datos_personales", S.personales);
-  const l = parse("datos_laborales", S.laborales);
-  const s = parse("datos_seguridad_social", S.seguridad);
+  const p = parse("datos_personales", Schema.personales);
+  const l = parse("datos_laborales", Schema.laborales);
+  const s = parse("datos_seguridad_social", Schema.seguridad);
   for (const r of [p, l, s]) if (r) errors.push(...r.errors);
   if (errors.length) throw new HttpError(400, "Validation failed", errors);
 
@@ -354,7 +340,7 @@ async function patchProfile(profileId, body) {
     if (p)
       await updateSection(
         conn,
-        S.personales,
+        Schema.personales,
         Tables.histPersonales,
         "id_datos_personales",
         ctx.personal_id,
@@ -363,7 +349,7 @@ async function patchProfile(profileId, body) {
     if (l)
       await updateSection(
         conn,
-        S.laborales,
+        Schema.laborales,
         Tables.histLaborales,
         "id_datos_laborales",
         ctx.laboral_id,
@@ -372,7 +358,7 @@ async function patchProfile(profileId, body) {
     if (s)
       await updateSection(
         conn,
-        S.seguridad,
+        Schema.seguridad,
         Tables.histSeguridad,
         "id_datos_seguridad_social",
         ctx.seguridad_id,
@@ -386,33 +372,38 @@ async function patchProfile(profileId, body) {
 /* ------------------------------------------------------------------ */
 
 async function addCompromiso(profileId, body) {
-  const r = validateSection(S.compromiso, body, { label: "body" });
-  if (r.errors.length) throw new HttpError(400, "Validation failed", r.errors);
-  const v = { fecha_vencimiento: null, ...r.values };
-
-  return withTransaction(async (conn) => {
-    const ctx = await requireContext(conn, profileId);
-    if (!ctx.seguridad_id)
-      throw new HttpError(409, "Profile has no seguridad social record");
-
-    const id = await insertRow(conn, S.compromiso, v, {
-      id_Datos_seguridad_social: ctx.seguridad_id,
+  for (const compromiso of body) {
+    const r = validateSection(Schema.compromiso, compromiso, {
+      label: "compromiso",
     });
-    await conn.query(
-      `INSERT INTO ${Tables.histCompromisos}
-         (Descripcion, Fecha_Vencimiento, accion, id_compromiso, id_Datos_seguridad_social)
-       VALUES (?, ?, 'agregar', ?, ?)`,
-      [v.descripcion, v.fecha_vencimiento, id, ctx.seguridad_id],
-    );
-    return id;
-  });
+    if (r.errors.length)
+      throw new HttpError(400, "Validation failed", r.errors);
+    const v = { fecha_vencimiento: null, ...r.values };
+
+    return withTransaction(async (conn) => {
+      const ctx = await requireContext(conn, profileId);
+      if (!ctx.seguridad_id)
+        throw new HttpError(409, "Profile has no seguridad social record");
+
+      const id = await insertRow(conn, Schema.compromiso, v, {
+        id_Datos_seguridad_social: ctx.seguridad_id,
+      });
+      await conn.query(
+        `INSERT INTO ${Tables.histCompromisos}
+        (descripcion, fecha_Vencimiento, accion, id_compromiso, id_datos_seguridad_social)
+        VALUES (?, ?, 'agregar', ?, ?)`,
+        [v.descripcion, v.fecha_vencimiento, id, ctx.seguridad_id],
+      );
+      return id;
+    });
+  }
 }
 
 async function deleteCompromiso(profileId, compromisoId) {
   return withTransaction(async (conn) => {
     const ctx = await requireContext(conn, profileId);
     const [[row]] = await conn.query(
-      `SELECT * FROM ${Tables.compromisos} WHERE id = ? AND id_Datos_seguridad_social <=> ? FOR UPDATE`,
+      `SELECT * FROM ${Tables.compromisos} WHERE id = ? AND id_datos_seguridad_social <=> ? FOR UPDATE`,
       [compromisoId, ctx.seguridad_id],
     );
     if (!row)
@@ -424,7 +415,7 @@ async function deleteCompromiso(profileId, compromisoId) {
     // History first; the FK id_compromiso is set to NULL automatically when the row is deleted.
     await conn.query(
       `INSERT INTO ${Tables.histCompromisos}
-         (Descripcion, Fecha_Vencimiento, accion, id_compromiso, id_Datos_seguridad_social)
+         (descripcion, fecha_vencimiento, accion, id_compromiso, id_datos_seguridad_social)
        VALUES (?, ?, 'eliminar', ?, ?)`,
       [row.Descripcion, row.Fecha_Vencimiento, row.id, ctx.seguridad_id],
     );
@@ -439,36 +430,39 @@ async function deleteCompromiso(profileId, compromisoId) {
 /* ------------------------------------------------------------------ */
 
 async function addLicencia(profileId, body) {
-  const r = validateSection(S.licencia, body, { label: "body" });
-  if (r.errors.length) throw new HttpError(400, "Validation failed", r.errors);
-  const v = r.values;
+  for (const licencia of body) {
+    const r = validateSection(Schema.licencia, licencia, { label: "licencia" });
+    if (r.errors.length)
+      throw new HttpError(400, "Validation failed", r.errors);
+    const v = r.values;
 
-  return withTransaction(async (conn) => {
-    const ctx = await requireContext(conn, profileId);
-    const id = await insertRow(conn, S.licencia, v, {
-      id_Datos_Personales: ctx.personal_id,
+    return withTransaction(async (conn) => {
+      const ctx = await requireContext(conn, profileId);
+      const id = await insertRow(conn, Schema.licencia, v, {
+        id_Datos_Personales: ctx.personal_id,
+      });
+      await conn.query(
+        `INSERT INTO ${Tables.histLicencias}
+         (tipo_licencia, numero_licencia, fecha_venc_Licencia, accion, id_licencia, id_datos_personales)
+         VALUES (?, ?, ?, 'agregar', ?, ?)`,
+        [
+          v.tipo_licencia,
+          v.numero_licencia,
+          v.fecha_venc_licencia,
+          id,
+          ctx.personal_id,
+        ],
+      );
+      return id;
     });
-    await conn.query(
-      `INSERT INTO ${Tables.histLicencias}
-         (Tipo_licencia, Numero_licencia, Fecha_venc_Licencia, accion, id_licencia, id_Datos_Personales)
-       VALUES (?, ?, ?, 'agregar', ?, ?)`,
-      [
-        v.tipo_licencia,
-        v.numero_licencia,
-        v.fecha_venc_licencia,
-        id,
-        ctx.personal_id,
-      ],
-    );
-    return id;
-  });
+  }
 }
 
 async function deleteLicencia(profileId, licenciaId) {
   return withTransaction(async (conn) => {
     const ctx = await requireContext(conn, profileId);
     const [[row]] = await conn.query(
-      `SELECT * FROM ${Tables.licencias} WHERE id = ? AND id_Datos_Personales = ? FOR UPDATE`,
+      `SELECT * FROM ${Tables.licencias} WHERE id = ? AND id_datos_personales = ? FOR UPDATE`,
       [licenciaId, ctx.personal_id],
     );
     if (!row)
@@ -479,7 +473,7 @@ async function deleteLicencia(profileId, licenciaId) {
 
     await conn.query(
       `INSERT INTO ${Tables.histLicencias}
-         (Tipo_licencia, Numero_licencia, Fecha_venc_Licencia, accion, id_licencia, id_Datos_Personales)
+         (tipo_licencia, numero_licencia, fecha_venc_Licencia, accion, id_licencia, id_datos_personales)
        VALUES (?, ?, ?, 'eliminar', ?, ?)`,
       [
         row.Tipo_licencia,
