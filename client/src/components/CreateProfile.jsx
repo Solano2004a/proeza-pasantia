@@ -1,85 +1,120 @@
-import { useState } from "react";
-import { STEPS, blank } from "../data";
-import StepForm from "./StepForm";
+import { useRef, useState } from "react";
+import {
+  Briefcase,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Users,
+} from "lucide-react";
+import { useProfiles } from "../contexts/ProfileContext";
+import ProfileSection, { STEPS, isFilled, newRow } from "./ProfileSection";
 
-export default function CreateProfile({ onSave, onCancel }) {
+const empty = () => ({
+  datos_personales: {},
+  datos_laborales: {},
+  datos_seguridad_social: {},
+  licencias_conducir: [newRow()],
+  compromisos: [newRow()],
+});
+
+export default function CreateProfile({ onDone }) {
+  const { createProfile } = useProfiles();
+  const [data, setData] = useState(empty);
   const [step, setStep] = useState(0);
-  const [data, setData] = useState(blank());
-  const set = (k, v) => setData((d) => ({ ...d, [k]: v }));
-  const S = STEPS[step];
+  const [saving, setSaving] = useState(false);
+  const card = useRef(null);
+  const Icon = [Users, Briefcase, Check][step];
 
-  const submit = (e) => {
-    e.preventDefault();
-    if (step < 2) {
-      setStep(step + 1);
-      window.scrollTo(0, 0);
-    } else onSave(data);
-  };
+  async function next() {
+    const valid = [...card.current.querySelectorAll("input, select")].every(
+      (el) => el.reportValidity(),
+    );
+    if (!valid) return;
+    if (step < 2) return setStep(step + 1);
+    const body = {};
+    STEPS.forEach(({ key, fields }) => {
+      body[key] = Object.fromEntries(
+        fields.map(([f]) => [f, data[key][f] || null]),
+      );
+    });
+    body.licencias_conducir = data.licencias_conducir
+      .filter(isFilled)
+      .map(({ key, ...r }) => r);
+    body.compromisos = data.compromisos
+      .filter(isFilled)
+      .map(({ key, ...r }) => ({
+        ...r,
+        fecha_vencimiento: r.fecha_vencimiento || null,
+      }));
+    setSaving(true);
+    try {
+      await createProfile(body);
+      onDone();
+    } catch {
+      setSaving(false); // el contexto ya muestra la alerta
+    }
+  }
 
   return (
-    <div className="wrap">
-      <div className="crumb">
-        <a href="#!" onClick={onCancel}>
-          Perfiles
-        </a>{" "}
-        <i className="bi bi-chevron-right" /> <span>Nuevo perfil</span>
+    <div className="create">
+      <div className="crumbs">
+        <button onClick={onDone}>Perfiles</button> <ChevronRight size={14} />{" "}
+        Nuevo perfil
       </div>
-      <div className="stepper">
+      <ol className="stepper">
         {STEPS.map((s, i) => (
-          <div className="stp" key={s.title}>
-            <span className={`dot ${i <= step ? "on" : ""}`}>
-              {i < step ? <i className="bi bi-check-lg" /> : i + 1}
-            </span>
-            <div>
-              <b className={i === step ? "cur" : ""}>{s.title}</b>
+          <li
+            key={s.key}
+            className={i < step ? "done" : i === step ? "current" : ""}
+          >
+            <b>{i < step ? <Check size={15} /> : i + 1}</b>
+            <span>
+              <strong>{s.title}</strong>
               <small>{s.sub}</small>
-            </div>
-          </div>
+            </span>
+          </li>
         ))}
-      </div>
-      <form className="card-x" onSubmit={submit}>
-        <header className="card-h">
-          <span className="ico-box">
-            <i className={`bi bi-${S.icon}`} />
-          </span>
+      </ol>
+      <div className="panel" ref={card}>
+        <div className="panel-head">
+          <i>
+            <Icon />
+          </i>
           <div>
-            <h5>{S.title}</h5>
-            <small className="muted">{S.desc}</small>
+            <h2>{STEPS[step].title}</h2>
+            <small>{STEPS[step].desc}</small>
           </div>
-          <span className="pill">Paso {step + 1} de 3</span>
-        </header>
-        <div className="card-b">
-          <StepForm step={step} data={data} set={set} />
+          <span className="badge">Paso {step + 1} de 3</span>
         </div>
-        <footer className="card-f">
-          {step === 0 && (
-            <button type="button" className="btn-w" onClick={onCancel}>
-              Cancelar
-            </button>
-          )}
-          {step > 0 && (
-            <button
-              type="button"
-              className="btn-w"
-              onClick={() => setStep(step - 1)}
-            >
-              Anterior
-            </button>
-          )}
-          <button className="btn-p">
-            {step < 2 ? (
+        <div className="panel-body">
+          <ProfileSection step={step} data={data} setData={setData} />
+        </div>
+        <div className="panel-foot">
+          <button
+            className="btn"
+            onClick={step ? () => setStep(step - 1) : onDone}
+          >
+            {step ? (
               <>
-                Continuar <i className="bi bi-chevron-right ms-2" />
+                <ChevronLeft size={15} /> Anterior
               </>
             ) : (
-              <>
-                <i className="bi bi-check-lg me-2" />
-                Guardar perfil
-              </>
+              "Cancelar"
             )}
           </button>
-        </footer>
-      </form>
+          <button className="btn primary" onClick={next} disabled={saving}>
+            {step < 2 ? (
+              <>
+                Continuar <ChevronRight size={15} />
+              </>
+            ) : saving ? (
+              "Guardando..."
+            ) : (
+              "Crear perfil"
+            )}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

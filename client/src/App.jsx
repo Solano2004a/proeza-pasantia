@@ -1,8 +1,8 @@
 import { Routes, Route, Navigate } from "react-router-dom";
-import Login from "./components/Login";
+import Login from "./components/login/Login";
 import AdminPanel from "./components/AdminPanel";
 import { ProfileProvider } from "./contexts/ProfileContext";
-import ForgotPassword from "./components/ForgotPassword";
+import ForgotPassword from "./components/login/ForgotPassword";
 
 export default function App() {
   return (

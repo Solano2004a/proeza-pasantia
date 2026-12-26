@@ -1,147 +1,207 @@
-import { useState } from "react";
-import { STEPS } from "../data";
-import StepForm from "./StepForm";
+import { useEffect, useRef, useState } from "react";
+import { Briefcase, Check, History, Users, X } from "lucide-react";
+import { useProfiles } from "../contexts/ProfileContext";
+import ProfileSection, { STEPS, isFilled } from "./ProfileSection";
 
-const dt = (v) =>
-  /^\d{4}-\d\d-\d\d$/.test(v)
-    ? `${v.slice(8)}/${v.slice(5, 7)}/${v.slice(2, 4)}`
-    : v;
+const LISTS = ["licencias_conducir", "compromisos"];
 
-export function diff(a, b) {
-  const now = new Date(),
-    pad = (n) => String(n).padStart(2, "0");
-  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
-    time = `${now.getHours()}:${pad(now.getMinutes())}`;
-  const out = [];
-  STEPS.forEach((s) => {
-    s.fields.forEach(
-      ([k, l, , t]) =>
-        a[k] !== b[k] &&
-        out.push({ date, time, label: l, from: dt(a[k]), to: dt(b[k]) }),
-    );
-    if (
-      s.list &&
-      JSON.stringify(a[s.list.key]) !== JSON.stringify(b[s.list.key])
-    )
-      out.push({
-        date,
-        time,
-        label: s.list.title,
-        from: "modificado",
-        to: "actualizado",
-      });
+const toForm = (p) => ({
+  ...p,
+  datos_seguridad_social: p.datos_seguridad_social || {},
+  licencias_conducir: (p.licencias_conducir || []).map((r) => ({
+    ...r,
+    key: r.id,
+  })),
+  compromisos: (p.compromisos || []).map((r) => ({
+    ...r,
+    key: r.id,
+    fecha_vencimiento: r.fecha_vencimiento || r.fecha_venc,
+  })),
+});
+
+// Compara con el original y arma los argumentos de updateProfile
+function changes(before, after) {
+  const fields = {};
+  STEPS.forEach(({ key, fields: defs }) => {
+    const diff = defs
+      .map(([f]) => f)
+      .filter((f) => (before[key][f] || null) !== (after[key][f] || null));
+    fields[key] = diff.length
+      ? Object.fromEntries(diff.map((f) => [f, after[key][f] || null]))
+      : null;
   });
-  return out;
+  // No hay PATCH para licencias/compromisos: editar = eliminar y volver a crear
+  const [lic, com] = LISTS.map((name) => {
+    const same = (r) =>
+      before[name].some(
+        (o) => o.id === r.id && JSON.stringify(o) === JSON.stringify(r),
+      );
+    return {
+      added: after[name]
+        .filter((r) => isFilled(r) && !same(r))
+        .map(({ id, key, ...r }) => r),
+      removed: before[name]
+        .filter(
+          (o) =>
+            !after[name].some((r) => JSON.stringify(r) === JSON.stringify(o)),
+        )
+        .map((o) => o.id),
+    };
+  });
+  com.added = com.added.map(({ fecha_vencimiento, fecha_venc, ...r }) => ({
+    ...r,
+    fecha_venc: fecha_vencimiento || null,
+  }));
+  const dirty =
+    Object.values(fields).some(Boolean) ||
+    [lic, com].some((l) => l.added.length || l.removed.length);
+  return { fields, lic, com, dirty };
 }
 
-export default function ViewProfile({ profile, onClose, onSave, onHistory }) {
+export default function ViewProfile({ id, onClose, onHistory }) {
+  const { getProfileById, updateProfile } = useProfiles();
+  const [original, setOriginal] = useState(null);
+  const [data, setData] = useState(null);
   const [step, setStep] = useState(0);
-  const [data, setData] = useState(profile);
-  const [edit, setEdit] = useState(false);
-  const [warn, setWarn] = useState(false);
-  const set = (k, v) => setData((d) => ({ ...d, [k]: v }));
-  const dirty = JSON.stringify(data) !== JSON.stringify(profile);
-  const S = STEPS[step];
-  const tryClose = () => (dirty ? setWarn(true) : onClose());
+  const [editing, setEditing] = useState(false);
+  const [warning, setWarning] = useState(null); // acción pendiente
+  const [saving, setSaving] = useState(false);
+  const modal = useRef(null);
+
+  async function load() {
+    const p = await getProfileById(id);
+    if (!p?.datos_personales) return onClose();
+    const form = toForm(p);
+    setOriginal(form);
+    setData(form);
+  }
+  useEffect(() => {
+    load();
+  }, [id]);
+  if (!data) return null;
+
+  const diff = changes(original, data);
+  const leave = (action) => (diff.dirty ? setWarning(() => action) : action());
+  const Icon = [Users, Briefcase, Check][step];
+  const cancel = () => {
+    setData(original);
+    setEditing(false);
+  };
+
+  async function save() {
+    // Los campos ocultos de otros pasos ya fueron cargados; se valida el paso visible
+    const valid = [...modal.current.querySelectorAll("input, select")].every(
+      (el) => el.reportValidity(),
+    );
+    if (!valid) return;
+    setSaving(true);
+    try {
+      await updateProfile(
+        id,
+        diff.fields,
+        diff.com.added,
+        diff.lic.added,
+        diff.lic.removed,
+        diff.com.removed,
+      );
+      await load();
+      setEditing(false);
+    } catch {
+      /* el contexto ya muestra la alerta */
+    }
+    setSaving(false);
+  }
+
+  const goTo = (n) => {
+    const valid =
+      !editing ||
+      [...modal.current.querySelectorAll("input, select")].every((el) =>
+        el.reportValidity(),
+      );
+    if (valid) setStep(n);
+  };
 
   return (
     <div className="overlay">
-      <div className="modal-x xl">
-        <div className="mh">
-          <h4>
-            <i className={`bi bi-${S.icon} me-3`} />
-            {S.title
-              .replace("social", "Social")
-              .replace("personales", "Personales")
-              .replace("laborales", "Laborales")}
-          </h4>
-          <div className="d-flex gap-3 align-items-center">
-            <button
-              className="ic tip"
-              data-tip="Ver historial de cambios"
-              onClick={() => onHistory(profile.id)}
-            >
-              <i className="bi bi-clock-history" />
-            </button>
-            <button className="ic sq-x" onClick={tryClose}>
-              <i className="bi bi-x-lg" />
-            </button>
-          </div>
+      <div className="modal" ref={modal} role="dialog" aria-modal="true">
+        <div className="modal-head">
+          <Icon />
+          <h2>{STEPS[step].title}</h2>
+          <button
+            className="tip push"
+            data-tip="Ver historial de cambios"
+            onClick={() => leave(onHistory)}
+            aria-label="Ver historial de cambios"
+          >
+            <History />
+          </button>
+          <button onClick={() => leave(onClose)} aria-label="Cerrar">
+            <X />
+          </button>
         </div>
-        <div className="mb-body">
-          <StepForm step={step} data={data} set={set} disabled={!edit} />
+        <div className="modal-body">
+          <ProfileSection
+            step={step}
+            data={data}
+            setData={setData}
+            disabled={!editing}
+          />
         </div>
-        <div className="mf">
-          <div className="d-flex gap-3">
-            {!edit ? (
-              <button className="btn-g" onClick={() => setEdit(true)}>
-                Habilitar edición
+        <div className="modal-foot">
+          {editing ? (
+            <>
+              <button className="btn" onClick={cancel}>
+                Cancelar
               </button>
-            ) : (
-              <>
-                <button
-                  className="btn-w"
-                  onClick={() => {
-                    setData(profile);
-                    setEdit(false);
-                  }}
-                >
-                  Cancelar
-                </button>
-                <button
-                  className="btn-p"
-                  disabled={!dirty}
-                  onClick={() => {
-                    onSave(data, diff(profile, data));
-                    setEdit(false);
-                  }}
-                >
-                  Guardar cambios
-                </button>
-              </>
-            )}
-          </div>
-          <div className="d-flex gap-3">
-            {step === 0 && (
-              <button className="btn-w" onClick={tryClose}>
-                Cerrar
+              <button
+                className="btn primary"
+                onClick={save}
+                disabled={saving || !diff.dirty}
+              >
+                {saving ? "Guardando..." : "Guardar cambios"}
               </button>
-            )}
-            {step > 0 && (
-              <button className="btn-w" onClick={() => setStep(step - 1)}>
-                Anterior
-              </button>
-            )}
-            {step < 2 ? (
-              <button className="btn-g" onClick={() => setStep(step + 1)}>
-                Siguiente
-              </button>
-            ) : (
-              <button className="btn-g" onClick={tryClose}>
-                Cerrar
-              </button>
-            )}
-          </div>
+            </>
+          ) : (
+            <button className="btn soft" onClick={() => setEditing(true)}>
+              Habilitar edición
+            </button>
+          )}
+          <button
+            className="btn push"
+            onClick={step ? () => goTo(step - 1) : () => leave(onClose)}
+          >
+            {step ? "Anterior" : "Cerrar"}
+          </button>
+          <button
+            className="btn soft"
+            onClick={step < 2 ? () => goTo(step + 1) : () => leave(onClose)}
+          >
+            {step < 2 ? "Siguiente" : "Cerrar"}
+          </button>
         </div>
       </div>
-      {warn && (
-        <div className="overlay top">
-          <div className="modal-x sm">
-            <div className="mh">
-              <h5>Advertencia</h5>
-              <button className="ic sq-x" onClick={() => setWarn(false)}>
-                <i className="bi bi-x-lg" />
+      {warning && (
+        <div className="overlay">
+          <div className="modal small" role="alertdialog">
+            <div className="modal-head">
+              <h2>Advertencia</h2>
+              <button
+                className="push"
+                onClick={() => setWarning(null)}
+                aria-label="Cerrar aviso"
+              >
+                <X />
               </button>
             </div>
             <p>
-              Los cambios realizados no se guardarán. Desea cerrar el perfil de
+              Los cambios realizados no se guardarán. ¿Desea cerrar el perfil de
               todos modos?
             </p>
-            <div className="d-flex justify-content-center gap-3">
-              <button className="btn-w" onClick={() => setWarn(false)}>
+            <div className="modal-foot">
+              <button className="btn push" onClick={() => setWarning(null)}>
                 Cancelar
               </button>
-              <button className="btn-g" onClick={onClose}>
+              <button className="btn soft" onClick={warning}>
                 Cerrar
               </button>
             </div>

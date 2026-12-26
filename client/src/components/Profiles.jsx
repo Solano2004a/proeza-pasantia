@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { MoreHorizontal, Phone, Search } from "lucide-react";
+import { useProfiles } from "../contexts/ProfileContext";
 
 const COLORS = [
   ["#e5dcef", "#3b1b63"],
@@ -7,116 +9,103 @@ const COLORS = [
   ["#e6eeff", "#3b4db0"],
 ];
 
-export default function Profiles({ profiles, onView, onHistory, onDelete }) {
-  const [q, setQ] = useState("");
+export default function Profiles({ onOpen, onHistory }) {
+  const { profiles, deleteProfile } = useProfiles();
+  const [query, setQuery] = useState("");
   const [menu, setMenu] = useState(null);
-  const list = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return t
-      ? profiles.filter((p) =>
-          [p.nombre, p.correoCorp, p.cargo].some((v) =>
-            v.toLowerCase().includes(t),
-          ),
-        )
-      : profiles;
-  }, [q, profiles]);
+  const q = query.toLowerCase();
+  const list = (Array.isArray(profiles) ? profiles : []).filter(
+    ({ datos_personales: p, datos_laborales: l }) =>
+      [p.nombre_completo, l?.correo_corporativo, l?.cargo]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+  );
 
   return (
-    <div className="wrap-wide">
-      <div className="search">
-        <i className="bi bi-search" />
+    <>
+      <label className="search">
+        <Search size={17} />
         <input
           placeholder="Buscar por nombre, correo o cargo..."
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
         />
-      </div>
-      <h6 className="count">{list.length} Colaboradores</h6>
-      <div className="tbl">
-        <div className="tr th">
+      </label>
+      <h3>{list.length} Colaboradores</h3>
+      <div className="table">
+        <div className="row head">
           <span>COLABORADOR</span>
           <span>CARGO Y ÁREA</span>
           <span>OFICINA</span>
           <span>CONTACTO</span>
           <span />
         </div>
-        {list.map((p, i) => {
-          const [bg, c] = COLORS[i % 4];
-          const ini = p.nombre
-            .split(" ")
-            .map((w) => w[0])
-            .slice(0, 2)
-            .join("")
-            .toUpperCase();
-          return (
-            <div className="tr" key={p.id}>
-              <span className="d-flex align-items-center gap-3">
-                <span className="av-sq" style={{ background: bg, color: c }}>
-                  {ini}
-                </span>
-                <span>
-                  <b>{p.nombre}</b>
-                  <small>{p.correoCorp}</small>
-                </span>
-              </span>
+        {list.map(({ datos_personales: p, datos_laborales: l = {} }, i) => (
+          <div className="row" key={p.id}>
+            <span className="who">
+              <i
+                className={`avatar ${["purple", "yellow", "red", "blue"][i % 4]}`}
+              >
+                {p.nombre_completo
+                  .split(" ")
+                  .slice(0, 2)
+                  .map((w) => w[0])
+                  .join("")}
+              </i>
               <span>
-                <b>{p.cargo}</b>
-                <small>{p.area}</small>
+                <strong>{p.nombre_completo}</strong>
+                <small>{l.correo_corporativo}</small>
               </span>
-              <span>
-                <b>{p.oficina}</b>
-                <small>Agencia central</small>
-              </span>
-              <span>
-                <b>
-                  <i className="bi bi-telephone me-2" />
-                  {p.celCorp}
-                </b>
-                <small>Corporativo</small>
-              </span>
-              <span className="pos-rel text-end">
-                <button
-                  className="dots-l"
-                  onClick={() => setMenu(menu === p.id ? null : p.id)}
-                >
-                  <i className="bi bi-three-dots" />
-                </button>
-                {menu === p.id && (
-                  <>
-                    <div className="backdrop" onClick={() => setMenu(null)} />
-                    <div className="menu-l">
-                      <button
-                        onClick={() => {
-                          setMenu(null);
-                          onView(p.id);
-                        }}
-                      >
-                        Ver perfi
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMenu(null);
-                          onHistory(p.id);
-                        }}
-                      >
-                        Ver historial de cambios
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMenu(null);
-                          onDelete(p.id);
-                        }}
-                      >
-                        Eliminar perfil
-                      </button>
-                    </div>
-                  </>
-                )}
-              </span>
-            </div>
-          );
-        })}
+            </span>
+            <span>
+              <strong>{l.cargo}</strong>
+              <small>{l.area}</small>
+            </span>
+            <span>{l.sucursal}</span>
+            <span>
+              <Phone size={15} /> +591{" "}
+              {l.telefono_corporativo || p.celular_personal}
+            </span>
+            <span className="actions">
+              <button
+                onClick={() => setMenu(menu === p.id ? null : p.id)}
+                aria-label="Opciones"
+              >
+                <MoreHorizontal />
+              </button>
+              {menu === p.id && (
+                <div className="menu" onMouseLeave={() => setMenu(null)}>
+                  <button
+                    onClick={() => {
+                      setMenu(null);
+                      onOpen(p.id);
+                    }}
+                  >
+                    Ver perfil
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMenu(null);
+                      onHistory(p.id);
+                    }}
+                  >
+                    Ver historial de cambios
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMenu(null);
+                      deleteProfile(p.id);
+                    }}
+                  >
+                    Eliminar perfil
+                  </button>
+                </div>
+              )}
+            </span>
+          </div>
+        ))}
       </div>
-    </div>
+    </>
   );
 }
