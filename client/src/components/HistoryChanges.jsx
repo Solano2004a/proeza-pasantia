@@ -35,7 +35,7 @@ function details(e) {
   ];
 }
 
-export default function HistoryChanges({ id, onClose }) {
+export default function HistoryChanges({ id, onClose, onExit }) {
   const { profiles, getProfileHistory } = useProfiles();
   const [items, setItems] = useState(null);
   const [query, setQuery] = useState("");
@@ -87,7 +87,7 @@ export default function HistoryChanges({ id, onClose }) {
         <div className="modal-head">
           <Folder />
           <h2>Historial de cambios</h2>
-          <button className="push" onClick={onClose} aria-label="Cerrar">
+          <button className="push" onClick={onExit} aria-label="Cerrar">
             <X />
           </button>
         </div>

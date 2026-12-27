@@ -125,6 +125,7 @@ function ProfileProvider({ children }) {
   );
 
   async function postCompromisos(id_profile, list_compromisos) {
+    console.log(JSON.stringify(list_compromisos));
     try {
       const res = await fetch(
         `${BASE_URL}/profiles/${id_profile}/compromisos`,

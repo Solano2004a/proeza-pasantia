@@ -15,12 +15,13 @@ const toForm = (p) => ({
   compromisos: (p.compromisos || []).map((r) => ({
     ...r,
     key: r.id,
-    fecha_vencimiento: r.fecha_vencimiento || r.fecha_venc,
+    fecha_vencimiento: r.fecha_vencimiento,
   })),
 });
 
 // Compara con el original y arma los argumentos de updateProfile
 function changes(before, after) {
+  //almacena los cambios de los campos de primer nivel
   const fields = {};
   STEPS.forEach(({ key, fields: defs }) => {
     const diff = defs
@@ -30,8 +31,9 @@ function changes(before, after) {
       ? Object.fromEntries(diff.map((f) => [f, after[key][f] || null]))
       : null;
   });
+  //almacena los cambios de las listas (licencias y compromisos)
   // No hay PATCH para licencias/compromisos: editar = eliminar y volver a crear
-  const [lic, com] = LISTS.map((name) => {
+  const [lic, compromisos] = LISTS.map((name) => {
     const same = (r) =>
       before[name].some(
         (o) => o.id === r.id && JSON.stringify(o) === JSON.stringify(r),
@@ -48,14 +50,14 @@ function changes(before, after) {
         .map((o) => o.id),
     };
   });
-  com.added = com.added.map(({ fecha_vencimiento, fecha_venc, ...r }) => ({
+  compromisos.added = compromisos.added.map(({ fecha_vencimiento, ...r }) => ({
     ...r,
-    fecha_venc: fecha_vencimiento || null,
+    fecha_vencimiento,
   }));
   const dirty =
     Object.values(fields).some(Boolean) ||
-    [lic, com].some((l) => l.added.length || l.removed.length);
-  return { fields, lic, com, dirty };
+    [lic, compromisos].some((l) => l.added.length || l.removed.length);
+  return { fields, lic, compromisos, dirty };
 }
 
 export default function ViewProfile({ id, onClose, onHistory }) {
@@ -99,10 +101,10 @@ export default function ViewProfile({ id, onClose, onHistory }) {
       await updateProfile(
         id,
         diff.fields,
-        diff.com.added,
+        diff.compromisos.added,
         diff.lic.added,
         diff.lic.removed,
-        diff.com.removed,
+        diff.compromisos.removed,
       );
       await load();
       setEditing(false);

@@ -128,7 +128,11 @@ export default function AdminPanel() {
       )}
 
       {modal?.type == "historial" && (
-        <HistoryChanges id={modal?.id} onClose={() => setModal(null)} />
+        <HistoryChanges
+          id={modal?.id}
+          onClose={() => openProfile(modal?.id)}
+          onExit={() => setModal(null)}
+        />
       )}
 
       {/* {currentFlow === "welcome" && (
