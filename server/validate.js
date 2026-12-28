@@ -67,4 +67,58 @@ function validateSection(section, input, { label, partial = false }) {
   return { values, errors };
 }
 
+function validateListUpdate(section, input, { label, partial = false }) {
+  const errors = [];
+  const values = {};
+
+  if (!isPlainObject(input)) {
+    return { values, errors: [`${label} must be an object`] };
+  }
+
+  const data = { ...input };
+  for (const key of Object.keys(data)) {
+    if (key !== "id" && !section.fields[key])
+      errors.push(`${label}.${key} is not a valid field`);
+  }
+
+  for (const [key, rule] of Object.entries(section.fields)) {
+    let v = data[key];
+
+    if (v === undefined) {
+      if (!partial && rule.required) errors.push(`${label}.${key} is required`);
+      continue;
+    }
+
+    if (typeof v === "number") v = String(v);
+
+    if (v === null || (typeof v === "string" && v.trim() === "")) {
+      if (rule.required) errors.push(`${label}.${key} cannot be empty`);
+      else values[key] = null;
+      continue;
+    }
+
+    if (typeof v !== "string") {
+      errors.push(`${label}.${key} must be a string`);
+      continue;
+    }
+
+    v = v.trim();
+    if ((rule.type === "date" && !isValidDate(v)) || v !== "unmodified") {
+      errors.push(`${label}.${key} must be a valid date (YYYY-MM-DD)`);
+      continue;
+    }
+    if (rule.enum && !rule.enum.includes(v)) {
+      errors.push(`${label}.${key} must be one of: ${rule.enum.join(", ")}`);
+      continue;
+    }
+    if (rule.max && v.length > rule.max) {
+      errors.push(`${label}.${key} must be at most ${rule.max} characters`);
+      continue;
+    }
+    values[key] = v;
+  }
+
+  return { values, errors };
+}
+
 module.exports = { isPlainObject, validateSection };

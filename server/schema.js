@@ -70,6 +70,7 @@ const seguridad = {
 const licencia = {
   table: Tables.licencias,
   fields: {
+    // id: { max: 10 },
     tipo_licencia: { required: true, max: 50 },
     numero_licencia: { required: true, max: 50 },
     fecha_venc_licencia: { required: true, type: "date" },
@@ -79,6 +80,7 @@ const licencia = {
 const compromiso = {
   table: Tables.compromisos,
   fields: {
+    // id: { max: 10 },
     descripcion: { required: true, max: 65535 },
     fecha_vencimiento: { type: "date" },
   },

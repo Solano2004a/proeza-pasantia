@@ -54,9 +54,12 @@ function changes(before, after) {
     ...r,
     fecha_vencimiento,
   }));
+
+  //checks for new entities or removed entities in compromisos or licencias
   const dirty =
     Object.values(fields).some(Boolean) ||
     [lic, compromisos].some((l) => l.added.length || l.removed.length);
+
   return { fields, lic, compromisos, dirty };
 }
 
@@ -65,6 +68,7 @@ export default function ViewProfile({ id, onClose, onHistory }) {
   const [original, setOriginal] = useState(null);
   const [data, setData] = useState(null);
   const [step, setStep] = useState(0);
+  const [cacheofCompromisos, setCacheofCompromisos] = useState(null);
   const [editing, setEditing] = useState(false);
   const [warning, setWarning] = useState(null); // acción pendiente
   const [saving, setSaving] = useState(false);
@@ -108,6 +112,7 @@ export default function ViewProfile({ id, onClose, onHistory }) {
       );
       await load();
       setEditing(false);
+      setCacheofCompromisos(null);
     } catch {
       /* el contexto ya muestra la alerta */
     }
@@ -145,6 +150,10 @@ export default function ViewProfile({ id, onClose, onHistory }) {
           <ProfileSection
             step={step}
             data={data}
+            lic_added={diff.lic.added}
+            compromisos_added={diff.compromisos.added}
+            // cacheofCompromisos={cacheofCompromisos}
+            // setCacheofCompromisos={setCacheofCompromisos}
             setData={setData}
             disabled={!editing}
           />

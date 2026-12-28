@@ -269,11 +269,19 @@ function Field({
     </label>
   );
 }
-export default function ProfileSection({ step, data, setData, disabled }) {
+export default function ProfileSection({
+  step,
+  data,
+  lic_added,
+  compromisos_added,
+  setData,
+  disabled,
+}) {
   const { key, fields } = STEPS[step];
   const list = LISTS[step];
   const rows = list ? data[list.key] : [];
   const setRows = (next) => setData({ ...data, [list.key]: next });
+  // console.log(JSON.stringify(lic_added));
   return (
     <div className="slide-in" key={step}>
       <div className="fields">
@@ -300,10 +308,16 @@ export default function ProfileSection({ step, data, setData, disabled }) {
               key={row.key}
               style={{ "--cols": list.fields.length }}
             >
+              {/* {console.log(`row id: ${row.id}`)} */}
               {list.fields.map((f) => (
                 <Field
                   key={f[0]}
-                  disabled={disabled}
+                  disabled={
+                    row.id == undefined
+                      ? // row.id === lic_added.id || row.id === compromisos_added.id
+                        false
+                      : true
+                  }
                   value={row[f[0]]}
                   def={[f[0], f[1], f[2], f[3] && isFilled(row), f[4]]}
                   onChange={(v) =>
@@ -327,7 +341,9 @@ export default function ProfileSection({ step, data, setData, disabled }) {
           {!disabled && (
             <button
               className="add"
-              onClick={() => setRows([...rows, newRow()])}
+              onClick={() => {
+                setRows([...rows, newRow()]);
+              }}
             >
               <Plus size={15} /> {list.add}
             </button>

@@ -192,7 +192,7 @@ async function getHistory(profileId) {
 }
 
 /* ------------------------------------------------------------------ */
-/* POST /profiles                                                      */
+/* POST /profiles                                                     */
 /* ------------------------------------------------------------------ */
 
 function validateList(section, list, label) {
@@ -390,7 +390,7 @@ async function addCompromiso(profileId, body) {
       });
       await conn.query(
         `INSERT INTO ${Tables.histCompromisos}
-        (descripcion, fecha_Vencimiento, accion, id_compromiso, id_datos_seguridad_social)
+        (descripcion, fecha_vencimiento, accion, id_compromiso, id_datos_seguridad_social)
         VALUES (?, ?, 'agregar', ?, ?)`,
         [v.descripcion, v.fecha_vencimiento, id, ctx.seguridad_id],
       );
@@ -417,7 +417,7 @@ async function deleteCompromiso(profileId, compromisoId) {
       `INSERT INTO ${Tables.histCompromisos}
          (descripcion, fecha_vencimiento, accion, id_compromiso, id_datos_seguridad_social)
        VALUES (?, ?, 'eliminar', ?, ?)`,
-      [row.Descripcion, row.Fecha_Vencimiento, row.id, ctx.seguridad_id],
+      [row.descripcion, row.fecha_vencimiento, row.id, ctx.seguridad_id],
     );
     await conn.query(`DELETE FROM ${Tables.compromisos} WHERE id = ?`, [
       row.id,
@@ -470,16 +470,16 @@ async function deleteLicencia(profileId, licenciaId) {
         404,
         `Licencia ${licenciaId} not found in profile ${profileId}`,
       );
-
+    console.log(licenciaId);
     await conn.query(
       `INSERT INTO ${Tables.histLicencias}
-         (tipo_licencia, numero_licencia, fecha_venc_Licencia, accion, id_licencia, id_datos_personales)
+         (tipo_licencia, numero_licencia, fecha_venc_licencia, accion, id_licencia, id_datos_personales)
        VALUES (?, ?, ?, 'eliminar', ?, ?)`,
       [
-        row.Tipo_licencia,
-        row.Numero_licencia,
-        row.Fecha_venc_Licencia,
-        row.id,
+        row.tipo_licencia,
+        row.numero_licencia,
+        row.fecha_venc_licencia,
+        licenciaId,
         ctx.personal_id,
       ],
     );
