@@ -3,6 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const routes = require("./routes");
 const { HttpError } = require("./errors");
+const { startReminders } = require("./controllers/sendEmail-task");
 
 const app = express();
 app.use(cors());
@@ -15,12 +16,10 @@ app.use((req, res) => res.status(404).json({ error: "Route not found" }));
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   if (err instanceof HttpError) {
-    return res
-      .status(err.status)
-      .json({
-        error: err.message,
-        ...(err.details && { details: err.details }),
-      });
+    return res.status(err.status).json({
+      error: err.message,
+      ...(err.details && { details: err.details }),
+    });
   }
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({ error: "Invalid JSON body" });
@@ -46,4 +45,7 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`API running on http://localhost:${PORT}`));
+app.listen(PORT, () => {
+  console.log(`API running on http://localhost:${PORT}`);
+  startReminders();
+});
