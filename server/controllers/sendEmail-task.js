@@ -124,15 +124,17 @@ async function sendReminders() {
         //vencimiento de carnet
         if (talento_humano.length > 0) {
           for (const th of talento_humano) {
-            try {
-              await mailer.sendMail({
-                from: process.env.GMAIL_USER,
-                to: th.correo_corporativo,
-                subject: `Recordatorio de vencimiento de carnet - Proeza`,
-                text: `Saludos Cordiales, el carnet de ${r.nombre_completo} tiene vigencia hasta el ${r.vencimiento_ci}. Por favor, toma en cuenta este recordatorio`,
-              });
-            } catch (e) {
-              console.log(e);
+            if (th.correo_corporativo != r.correo_corporativo) {
+              try {
+                await mailer.sendMail({
+                  from: process.env.GMAIL_USER,
+                  to: th.correo_corporativo,
+                  subject: `Recordatorio de vencimiento de carnet - Proeza`,
+                  text: `Saludos Cordiales, el carnet de ${r.nombre_completo} tiene vigencia hasta el ${r.vencimiento_ci}. Por favor, toma en cuenta este recordatorio`,
+                });
+              } catch (e) {
+                console.log(e);
+              }
             }
           }
         }
@@ -156,16 +158,18 @@ async function sendReminders() {
       ) {
         if (talento_humano.length > 0) {
           for (const th of talento_humano) {
-            try {
-              await mailer.sendMail({
-                from: process.env.GMAIL_USER,
-                to: th.correo_corporativo,
-                subject: `Recordatorio de vencimiento de contrato - Proeza`,
-                text: `Saludos Cordiales, el contrato de ${r.nombre_completo} 
-                tiene vigencia hasta el ${r.vencimiento_contrato}. Por favor, toma en cuenta este recordatorio`,
-              });
-            } catch (e) {
-              console.log(e);
+            if (th.correo_corporativo != r.correo_jefe_inmediato) {
+              try {
+                await mailer.sendMail({
+                  from: process.env.GMAIL_USER,
+                  to: th.correo_corporativo,
+                  subject: `Recordatorio de vencimiento de contrato - Proeza`,
+                  text: `Saludos Cordiales, el contrato de ${r.nombre_completo} 
+                  tiene vigencia hasta el ${r.vencimiento_contrato}. Como miembro de talento humano, por favor, toma en cuenta este recordatorio`,
+                });
+              } catch (e) {
+                console.log(e);
+              }
             }
           }
         }
@@ -193,16 +197,18 @@ async function sendReminders() {
       ) {
         if (talento_humano.length > 0) {
           for (const th of talento_humano) {
-            try {
-              await mailer.sendMail({
-                from: process.env.GMAIL_USER,
-                to: th.correo_corporativo,
-                subject: `Recordatorio de vencimiento de licencia de conducir - Proeza`,
-                text: `Saludos Cordiales, la licencia de ${r.nombre_completo} de tipo: ${r.tipo_licencia}, 
-            con numero: ${r.numero_licencia} tiene vigencia hasta el ${r.vencimiento_licencia}. Por favor, toma en cuenta este recordatorio`,
-              });
-            } catch (e) {
-              console.log(e);
+            if (th.correo_corporativo != r.correo_corporativo) {
+              try {
+                await mailer.sendMail({
+                  from: process.env.GMAIL_USER,
+                  to: th.correo_corporativo,
+                  subject: `Recordatorio de vencimiento de licencia de conducir - Proeza`,
+                  text: `Saludos Cordiales, la licencia de ${r.nombre_completo} de tipo: ${r.tipo_licencia}, 
+                  con numero: ${r.numero_licencia} tiene vigencia hasta el ${r.vencimiento_licencia}. Por favor, toma en cuenta este recordatorio`,
+                });
+              } catch (e) {
+                console.log(e);
+              }
             }
           }
         }
@@ -217,7 +223,7 @@ async function sendReminders() {
         } catch (e) {
           console.log(e);
         }
-      } else continue;
+      }
     }
   }
   //vencimiento de compromisos
@@ -231,16 +237,18 @@ async function sendReminders() {
       ) {
         if (talento_humano.length > 0) {
           for (const th of talento_humano) {
-            try {
-              await mailer.sendMail({
-                from: process.env.GMAIL_USER,
-                to: th.correo_corporativo,
-                subject: `Recordatorio de vencimiento de compromiso - Proeza`,
-                text: `Saludos Cordiales, el compromiso de ${r.nombre_completo} con descripcion: ${r.descripcion_compromiso}
+            if (th.correo_corporativo != r.correo_jefe_inmediato) {
+              try {
+                await mailer.sendMail({
+                  from: process.env.GMAIL_USER,
+                  to: th.correo_corporativo,
+                  subject: `Recordatorio de vencimiento de compromiso - Proeza`,
+                  text: `Saludos Cordiales, el compromiso de ${r.nombre_completo} con descripcion: ${r.descripcion_compromiso}
                  tiene vigencia hasta el ${r.vencimiento_compromiso}. Por favor, toma en cuenta este recordatorio`,
-              });
-            } catch (e) {
-              console.log(e);
+                });
+              } catch (e) {
+                console.log(e);
+              }
             }
           }
         }
