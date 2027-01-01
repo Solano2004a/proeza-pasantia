@@ -1,6 +1,6 @@
 require("dotenv").config();
 const cron = require("node-cron");
-const { pool } = require("../db");
+const { pool } = require("../config/db");
 const nodemailer = require("nodemailer");
 
 function differenceInDays(date1, date2) {

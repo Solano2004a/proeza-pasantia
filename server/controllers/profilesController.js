@@ -1,4 +1,4 @@
-const { pool, withTransaction } = require("../db");
+const { pool, withTransaction } = require("../config/db");
 const { HttpError } = require("../errors");
 const Schema = require("../schema");
 const { isPlainObject, validateSection } = require("../validate");
