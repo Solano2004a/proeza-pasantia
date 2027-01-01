@@ -36,7 +36,7 @@ async function create(username, password) {
   Validate.password(password);
 
   return withTransaction(async (conn) => {
-    const user = await conn.query(
+    const [user] = await conn.query(
       `SELECT username FROM usuarios WHERE username = ?`,
       [username],
     );
